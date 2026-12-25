@@ -95,7 +95,8 @@ const PENDING = {pause: 'Pausing once the game can', resume: 'Resuming once the 
 // button says what it is doing, and the state redraws in between leave that label alone.
 const WORKING = {'Take control': 'Taking control…', 'Take control back': 'Taking control…', 'Ask for control': 'Asking…',
   'Let AI play': 'Handing back…', 'Stop playing': 'Stopping…', 'Leave the line': 'Leaving the line…',
-  Pause: 'Pausing…', Resume: 'Resuming…', 'Save now': 'Saving…'}
+  Pause: 'Pausing…', Resume: 'Resuming…', 'Save now': 'Saving…',
+  Enforce: 'Enforcing…', 'Stop enforcing': 'Stopping…'}
 const working = new Map()
 function startWorking(button) {
   if (!button) return
@@ -365,6 +366,7 @@ async function refreshState() {
     set('#last-achievement', 'textContent', achievement ? `Last achievement: ${achievement.title}, ${PokeSim.ago(achievement.age_seconds || 0)}` : 'Waiting for the first achievement.')
     set('#strategy-panel', 'hidden', !objective)
     renderIntent(strategy || {})
+    renderPin(strategy || {})
     const steady = steadyObjective(objective)
     // The reason the Live page shows under the goal, or nothing when it only repeats the goal.
     let shownReason = ''
@@ -738,6 +740,73 @@ function renderIntent(strategy) {
   const repeated = Boolean(next) && next === (shownObjective?.title || strategy.objective?.title)
   set('#next-objective', 'textContent', repeated ? 'Finish the plan first' : next || 'Continue the journey')
 }
+
+// ---- Enforce a goal ------------------------------------------------------
+// A manager or owner picks one goal from the planner's list and the planner
+// follows it next. The list belongs to the planner and changes as the run
+// goes on, so it loads when the picker opens, not with the 2 second state.
+let goalsData = null
+let goalsBusy = false
+
+async function loadGoals() {
+  if (goalsBusy || viewerOnly) return
+  goalsBusy = true
+  try {
+    const response = await PokeSim.fetch('/api/goals', {cache: 'no-store'})
+    if (!response.ok) throw new Error(await problem(response, 'The goal list is unavailable.'))
+    goalsData = await response.json()
+    renderGoalOptions()
+  } catch (error) {
+    toast(error.message, true)
+  } finally {
+    goalsBusy = false
+  }
+}
+
+function renderGoalOptions() {
+  const select = $('#plan-goal')
+  if (!select) return
+  const options = ['<option value="">Choose a goal…</option>']
+  for (const goal of goalsData?.goals || []) {
+    // A goal that cannot run yet can still be pinned and waits with its reason.
+    const waiting = goal.feasible || !goal.why_not?.detail ? '' : ` (waiting: ${goal.why_not.detail})`
+    options.push(`<option value="${esc(goal.key)}">${esc(goal.label)}${esc(waiting)}</option>`)
+  }
+  put(select, 'innerHTML', options.join(''))
+  select.value = ''
+  set('#plan-pin-set', 'disabled', true)
+}
+
+function renderPin(strategy) {
+  const canPin = !viewerOnly && (role === 'manager' || role === 'owner')
+  set('#plan-pin', 'hidden', !canPin)
+  if (!canPin) return
+  const pin = strategy.pin
+  if (pin) {
+    set('#plan-pin-heading', 'textContent', 'Enforced goal')
+    put($('#plan-pin-note'), 'textContent', `Enforcing: ${pin.label}${pin.parked?.detail ? ` (waiting: ${pin.parked.detail})` : ''}`)
+    set('#plan-pin-note', 'hidden', false)
+    set('#plan-pin-clear', 'hidden', false)
+  } else {
+    set('#plan-pin-heading', 'textContent', 'Enforce a goal')
+    set('#plan-pin-note', 'hidden', true)
+    set('#plan-pin-clear', 'hidden', true)
+  }
+}
+
+$('#plan-goal')?.addEventListener('focus', () => { loadGoals() })
+$('#plan-goal')?.addEventListener('change', (event) => {
+  set('#plan-pin-set', 'disabled', !event.target.value)
+})
+$('#plan-pin-set')?.addEventListener('click', async (event) => {
+  const key = $('#plan-goal').value
+  if (!key) return
+  await control(event.currentTarget, 'pin_goal', key, 'The planner takes this goal next.')
+  loadGoals()
+})
+$('#plan-pin-clear')?.addEventListener('click', (event) => {
+  control(event.currentTarget, 'unpin_goal', null, 'The planner goes back to its own order.')
+})
 
 // A party member opens the same detail popup as the PC page (party-popup.js).
 $('#party')?.addEventListener('click', (event) => {

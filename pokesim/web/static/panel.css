@@ -934,6 +934,11 @@ html:has(.screen-well:fullscreen) { scrollbar-gutter: auto }
   text-transform: uppercase;
 }
 .plan .note { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+/* The goal picker: a manager or owner enforces one goal as the planner's next activity. */
+.plan-pin { display: grid; gap: var(--s2); min-width: 0; margin-top: var(--s2); padding-top: var(--s3); border-top: var(--hair) solid var(--rule-faint); }
+.plan-pin-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.plan-pin select { flex: 1 1 200px; min-width: 0; min-height: 36px; padding: 8px; background: var(--panel-2); color: var(--ink); border: var(--hair) solid var(--rule); border-radius: 0; font: var(--f-legend) / 1 var(--font-panel); }
+@media (max-width: 640px) { .plan-pin select { min-height: 44px; } }
 .stat .note { display: block; margin-top: var(--s1); font: var(--f-micro) / 1.3 var(--font-mono); letter-spacing: var(--track-micro); color: var(--ink-3); }
 .stat .note[hidden] { display: none; }
 .egg-plate { display: grid; place-items: center; width: 100%; height: 100%; color: var(--plate-ink); }
